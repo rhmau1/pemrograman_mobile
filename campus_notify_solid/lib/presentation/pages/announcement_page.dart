@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../providers/notification_provider.dart';
+import '../widgets/optimized_image.dart';
 
 class AnnouncementPage extends ConsumerStatefulWidget {
   const AnnouncementPage({
@@ -148,6 +149,20 @@ class _AnnouncementPageState extends ConsumerState<AnnouncementPage> {
                 ],
               ),
               const SizedBox(height: 16),
+
+              if (notif?.imageUrl != null && notif!.imageUrl!.isNotEmpty) ...[
+                RepaintBoundary(
+                  child: OptimizedImage(
+                    imageUrl: notif.imageUrl!,
+                    width: double.infinity,
+                    height: 180,
+                    borderRadius: BorderRadius.circular(16),
+                    memCacheWidth: 600,
+                    memCacheHeight: 360,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // Title
               Text(

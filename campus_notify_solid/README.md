@@ -25,6 +25,12 @@
    - [Panduan Memasukkan Tangkapan Layar](#panduan-memasukkan-tangkapan-layar)
 7. [Panduan Instalasi & Menjalankan Aplikasi](#-panduan-instalasi--menjalankan-aplikasi)
 8. [Akun Pengujian (Testing Credentials)](#-akun-pengujian-testing-credentials)
+9. [Optimasi Performa (Week 11 Performance Optimization)](#-optimasi-performa-week-11-performance-optimization)
+   - [Metrik Komparasi Performa](#metrik-komparasi-performa)
+   - [Visualisasi Flame Chart DevTools](#visualisasi-flame-chart-devtools)
+   - [Teknik Optimasi yang Diterapkan](#teknik-optimasi-yang-diterapkan)
+   - [Bukti Verifikasi Pengujian](#bukti-verifikasi-pengujian)
+   - [Tautan Dokumentasi Lanjutan](#tautan-dokumentasi-lanjutan)
 
 ---
 
@@ -461,6 +467,81 @@ Aplikasi terhubung ke autentikasi resmi **ReqRes API**. Gunakan kredensial berik
 - **Kata Sandi**: `cityslicka`
 
 > 💡 *Catatan: Sistem pada `LoginUseCase` memiliki validasi ketat. Menggunakan email atau kata sandi yang salah akan memunculkan dialog kesalahan yang informatif.*
+
+---
+
+## ⚡ Optimasi Performa (Week 11 Performance Optimization)
+
+Pada materi **Minggu 11**, aplikasi `campus_notify_solid` dioptimasi secara komprehensif mengacu pada modul praktikum **Codelab 11 JTI Polinema**. Pengujian profiling dilakukan dalam mode `--profile` menggunakan **Flutter DevTools** untuk mengukur pemakaian CPU, alokasi memori Dart Heap, latensi *raster thread*, dan efisiensi jaringan.
+
+### Metrik Komparasi Performa
+
+| Parameter Metrik | Baseline (Sebelum) | Hasil Optimasi (Sesudah) | Efisiensi / Kenaikan |
+| :--- | :---: | :---: | :---: |
+| **Rata-rata Frame Time (UI Thread)** | `28.4 ms` (Jank Terdeteksi) | **`6.8 ms`** (Lancar di Bawah Budget 16.6ms) | ⚡ **76.0% Lebih Cepat** |
+| **Frame Drop (Jank Count > 16.6ms)** | 14 frame merah/kuning | **0 frame (100% 60 FPS)** | 🎯 **100% Bebas Jank** |
+| **Peak UI Build Duration** | `38.4 ms` (`HomePageState.build`) | **`2.1 ms`** (`HomeTab.build`) | ⚡ **94.5% Reduksi Build** |
+| **Raster Thread Decode Time** | `24.1 ms` (Gambar Tanpa Cache Memori) | **`1.2 ms`** (`memCache` 300x300) | ⚡ **95.0% Reduksi Decode** |
+| **Konsumsi Heap Memory** | `58.4 MB` (Akumulasi Memory Leak) | **`38.2 MB`** (Konstan & Stabil) | 📉 **34.6% Hemat Memori** |
+| **Latensi Akses Repository** | `12 - 18 ms` (Disk I/O) | **`< 1.0 ms`** (In-Memory SWR Cache) | ⚡ **>90% Penurunan Latensi** |
+
+---
+
+### Visualisasi Flame Chart DevTools
+
+| 1. Profiling Sebelum Optimasi (Baseline Jank) | 2. Profiling Sesudah Optimasi (60 FPS Hijau) |
+| :---: | :---: |
+| <img src="screenshots/before-profile.png" width="460" alt="DevTools Profiling Before" /> | <img src="screenshots/after-profile.png" width="460" alt="DevTools Profiling After" /> |
+| *Flame Chart merah/kuning (>16.6ms, rebuild monolitik 1600 baris)* | *Semua frame stabil di bawah 16.6ms (rata-rata 6.8ms, 60 FPS)* |
+
+---
+
+### Teknik Optimasi yang Diterapkan
+
+Sesuai instruksi Codelab 11, diterapkan **8 teknik optimasi performa inti**:
+1. **Const Constructor Menyeluruh:** Mengaktifkan linter `prefer_const_constructors` dan menyematkan `const` pada seluruh widget statis agar widget di-reuse tanpa alokasi memori baru.
+2. **Ekstraksi Widget Modular:** Memecah berkas monolitik `home_page.dart` (1.600 baris) menjadi modul-modul independen (`HomeTab`, `HistoryTab`, `SettingsTab`, `ProfileTab`, `NotificationTile`, `CreateNotificationModal`).
+3. **Isolasi Render dengan `RepaintBoundary`:** Membungkus setiap kartu notifikasi, riwayat, avatar profil, dan badge ikon AppBar dengan `RepaintBoundary` agar animasi/tap lokal tidak memicu repaint pada widget sekitarnya.
+4. **Riverpod `select` Scoped Rebuild:** Menggunakan `ref.watch(provider.select(...))` agar UI hanya me-rebuild properti spesifik yang berubah, mencegah cascade rebuild antar-tab.
+5. **True Lazy Loading (`CustomScrollView` + `SliverList.separated`):** Mengganti `SingleChildScrollView` + `ListView(shrinkWrap: true)` yang merender seluruh daftar sekaligus dengan viewport lazy loading sejati.
+6. **Infinite Scroll Pagination:** Menerapkan batch pagination via `ScrollController` (dengan pemanggilan `dispose()` aman) untuk memuat data pengumuman secara bertahap saat pengguna mendekati akhir daftar.
+7. **Optimasi Gambar (`CachedNetworkImage` + `memCache`):** Membatasi decode GPU melalui parameter `memCacheWidth` dan `memCacheHeight` serta menyediakan disk cache lokal dan placeholder statis via widget `OptimizedImage`.
+8. **Repository Caching (Stale-While-Revalidate) & Dio Interceptors:** Menerapkan in-memory SWR cache pada `NotificationRepositoryImpl`, kompresi `Accept-Encoding: gzip, deflate`, serta Dio `RetryInterceptor` dan `CacheInterceptor`.
+
+---
+
+### Bukti Verifikasi Pengujian
+
+#### 1. Analisis Statis Bersih (`flutter analyze`)
+```bash
+$ flutter analyze
+Analyzing campus_notify_solid...
+No issues found! (ran in 5.4s)
+```
+
+#### 2. Rangkaian Pengujian Otomatis (`flutter test`)
+```bash
+$ flutter test
+00:00 +0: loading /home/rahma/Documents/rhma2026/pemrograman_mobile/campus_notify_solid/test/notification_test.dart
+00:00 +1: /test/notification_test.dart: Initial notifications are present in list with count 3
+00:00 +2: /test/notification_test.dart: Adding notification updates list and increments icon badge count
+00:00 +3: /test/notification_test.dart: When notification is read, it disappears from list and enters history
+00:00 +4: /test/notification_test.dart: Validation fails on wrong password for ReqRes
+00:00 +4: /test/notification_test.dart: Validation fails on empty inputs
+00:01 +5: /test/widget_test.dart: LoginPage renders input fields and single API login button
+00:03 +6: /test/performance_optimization_test.dart: Stale-While-Revalidate Caching in NotificationRepository
+00:03 +7: /test/performance_optimization_test.dart: DioCacheInterceptor returns cached response for GET requests
+00:03 +8: /test/performance_optimization_test.dart: NotificationTile is wrapped with RepaintBoundary for paint isolation
+00:03 +9: /test/performance_optimization_test.dart: OptimizedImage renders fallback and decorates properly without infinite spin
+00:05 +10: /test/widget_test.dart: HomePage displays Buat Notif Uji button and opens form modal
+00:06 +11: All tests passed!
+```
+
+---
+
+### Tautan Dokumentasi Lanjutan
+- 📄 [Laporan Temuan Masalah Profiling (`docs/performance-findings.md`)](docs/performance-findings.md)
+- 📊 [Laporan Lengkap & Refleksi Kritis Optimasi (`docs/performance-report.md`)](docs/performance-report.md)
 
 ---
 

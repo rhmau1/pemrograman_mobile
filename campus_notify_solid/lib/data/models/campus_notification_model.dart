@@ -8,6 +8,7 @@ class CampusNotificationModel extends CampusNotification {
     required super.body,
     required super.timestamp,
     super.announcementId,
+    super.imageUrl,
     super.isRead = false,
   });
 
@@ -19,6 +20,7 @@ class CampusNotificationModel extends CampusNotification {
       body: entity.body,
       timestamp: entity.timestamp,
       announcementId: entity.announcementId,
+      imageUrl: entity.imageUrl,
       isRead: entity.isRead,
     );
   }
@@ -33,6 +35,7 @@ class CampusNotificationModel extends CampusNotification {
           ? DateTime.tryParse(json['timestamp'] as String) ?? DateTime.now()
           : DateTime.now(),
       announcementId: json['announcementId'] as String?,
+      imageUrl: json['imageUrl'] as String?,
       isRead: json['isRead'] as bool? ?? false,
     );
   }
@@ -44,6 +47,7 @@ class CampusNotificationModel extends CampusNotification {
         'body': body,
         'timestamp': timestamp.toIso8601String(),
         'announcementId': announcementId,
+        'imageUrl': imageUrl,
         'isRead': isRead,
       };
 }

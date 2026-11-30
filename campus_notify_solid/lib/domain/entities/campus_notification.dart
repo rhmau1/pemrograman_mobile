@@ -6,6 +6,7 @@ class CampusNotification {
     required this.body,
     required this.timestamp,
     this.announcementId,
+    this.imageUrl,
     this.isRead = false,
   });
 
@@ -15,6 +16,7 @@ class CampusNotification {
   final String body;
   final DateTime timestamp;
   final String? announcementId;
+  final String? imageUrl;
   final bool isRead;
 
   CampusNotification copyWith({
@@ -24,6 +26,7 @@ class CampusNotification {
     String? body,
     DateTime? timestamp,
     String? announcementId,
+    String? imageUrl,
     bool? isRead,
   }) {
     return CampusNotification(
@@ -33,6 +36,7 @@ class CampusNotification {
       body: body ?? this.body,
       timestamp: timestamp ?? this.timestamp,
       announcementId: announcementId ?? this.announcementId,
+      imageUrl: imageUrl ?? this.imageUrl,
       isRead: isRead ?? this.isRead,
     );
   }
@@ -48,6 +52,7 @@ class CampusNotification {
           body == other.body &&
           timestamp == other.timestamp &&
           announcementId == other.announcementId &&
+          imageUrl == other.imageUrl &&
           isRead == other.isRead;
 
   @override
@@ -58,5 +63,6 @@ class CampusNotification {
       body.hashCode ^
       timestamp.hashCode ^
       announcementId.hashCode ^
+      (imageUrl?.hashCode ?? 0) ^
       isRead.hashCode;
 }
