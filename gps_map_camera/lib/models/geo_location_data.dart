@@ -23,16 +23,43 @@ class GeoAddress {
   const GeoAddress({
     required this.header,
     required this.fullAddress,
+    this.streetDetail = '',
+    this.administrativeSuffix = '',
     this.isoCountryCode,
     this.isOfflineFallback = false,
   });
 
   final String header;
   final String fullAddress;
+
+  /// Editable street-level prefix (nama jalan, gang, nomor rumah, patokan).
+  final String streetDetail;
+
+  /// Locked administrative suffix from GPS (kelurahan, kecamatan, kota, provinsi, kode pos, negara).
+  final String administrativeSuffix;
+
   final String? isoCountryCode;
   final bool isOfflineFallback;
 
   String get flagEmoji => countryCodeToFlagEmoji(isoCountryCode);
+
+  /// Combines [customStreetDetail] (or [streetDetail]) with the locked [administrativeSuffix].
+  GeoAddress withStreetDetail(String newStreetDetail) {
+    final cleanStreet = newStreetDetail.trim();
+    final cleanSuffix = administrativeSuffix.trim();
+    final combined = [
+      if (cleanStreet.isNotEmpty) cleanStreet,
+      if (cleanSuffix.isNotEmpty) cleanSuffix,
+    ].join(', ');
+    return GeoAddress(
+      header: header,
+      fullAddress: combined.isNotEmpty ? combined : cleanStreet,
+      streetDetail: cleanStreet,
+      administrativeSuffix: cleanSuffix,
+      isoCountryCode: isoCountryCode,
+      isOfflineFallback: isOfflineFallback,
+    );
+  }
 
   static const GeoAddress loading = GeoAddress(
     header: 'Mencari alamat lokasi...',

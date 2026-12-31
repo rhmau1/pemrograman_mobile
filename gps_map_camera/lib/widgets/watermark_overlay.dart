@@ -22,6 +22,7 @@ class WatermarkOverlay extends StatelessWidget {
     this.isMapLoading = false,
     this.isMapOffline = false,
     this.onTapNote,
+    this.onTapAddress,
     this.appLabel = 'GPS Map Camera',
     this.scale = 1.0,
   });
@@ -34,6 +35,7 @@ class WatermarkOverlay extends StatelessWidget {
   final bool isMapLoading;
   final bool isMapOffline;
   final VoidCallback? onTapNote;
+  final VoidCallback? onTapAddress;
   final String appLabel;
 
   /// Optional uniform scale multiplier (e.g., for larger captured photos).
@@ -159,15 +161,39 @@ class WatermarkOverlay extends StatelessWidget {
                           ),
                           SizedBox(height: 2.5 * factor),
 
-                          // Lines 2+: Alamat Lengkap (read-only dari GPS, tidak dipotong ...)
-                          Text(
-                            location.displayFullAddress,
-                            softWrap: true,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.94),
-                              fontSize: bodyFontSize,
-                              fontWeight: FontWeight.w400,
-                              height: 1.22,
+                          // Lines 2+: Alamat Lengkap (wilayah administratif terkunci; tap untuk lengkapi gang/nomor rumah)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onTapAddress,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    location.displayFullAddress,
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.94,
+                                      ),
+                                      fontSize: bodyFontSize,
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.22,
+                                    ),
+                                  ),
+                                ),
+                                if (onTapAddress != null) ...[
+                                  const SizedBox(width: 4),
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 1.5),
+                                    child: Icon(
+                                      Icons.edit_rounded,
+                                      size: bodyFontSize * 1.1,
+                                      color: Colors.white60,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                           SizedBox(height: 2.5 * factor),

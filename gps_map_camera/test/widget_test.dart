@@ -99,9 +99,19 @@ void main() {
       final result = GeocodingService.formatPlacemark(placemark);
 
       expect(result.header, 'Kecamatan Lowokwaru, Jawa Timur, Indonesia');
+      expect(result.streetDetail, 'Jl. Mt. Haryono No.970');
+      expect(
+        result.administrativeSuffix,
+        'Dinoyo, Kec. Lowokwaru, Kota Malang, Jawa Timur 65144, Indonesia',
+      );
       expect(
         result.fullAddress,
         'Jl. Mt. Haryono No.970, Dinoyo, Kec. Lowokwaru, Kota Malang, Jawa Timur 65144, Indonesia',
+      );
+      final updated = result.withStreetDetail('Jl. Mt. Haryono Gg. 6a No. 961a');
+      expect(
+        updated.fullAddress,
+        'Jl. Mt. Haryono Gg. 6a No. 961a, Dinoyo, Kec. Lowokwaru, Kota Malang, Jawa Timur 65144, Indonesia',
       );
       expect('Indonesia'.allMatches(result.fullAddress).length, 1);
       expect('Dinoyo'.allMatches(result.fullAddress).length, 1);
@@ -170,7 +180,6 @@ void main() {
         find.textContaining('Kecamatan Lowokwaru, Jawa Timur, Indonesia 🇮🇩'),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.edit_location_alt_outlined), findsNothing);
       final addressText = tester.widget<Text>(
         find.textContaining('Jl. Mt. Haryono Gg. 6a'),
       );
@@ -255,6 +264,65 @@ void main() {
       expect(find.text('Catatan Watermark (Note)'), findsOneWidget);
       expect(find.text('Simpan Note'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('EditStreetDetailSheet widget', () {
+    testWidgets('locks administrative suffix and updates only street detail', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      EditStreetDetailResult? result;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  result = await showEditStreetDetailSheet(
+                    context,
+                    currentStreetDetail: 'Jl. Mt. Haryono No.970',
+                    lockedAdminSuffix:
+                        'Dinoyo, Kec. Lowokwaru, Kota Malang, Jawa Timur 65144, Indonesia',
+                    isManualOverride: false,
+                  );
+                },
+                child: const Text('Edit Street'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Edit Street'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lengkapi Jalan / Gang / No. Rumah'), findsOneWidget);
+      expect(find.text('Wilayah Terkunci (Otomatis GPS)'), findsOneWidget);
+      expect(
+        find.text(
+          'Dinoyo, Kec. Lowokwaru, Kota Malang, Jawa Timur 65144, Indonesia',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(
+        find.byType(TextField),
+        'Jl. Mt. Haryono Gg. 6a No. 961a',
+      );
+      await tester.tap(find.text('Terapkan'));
+      await tester.pumpAndSettle();
+
+      expect(result?.streetDetail, 'Jl. Mt. Haryono Gg. 6a No. 961a');
+      expect(result?.resetToAuto, isFalse);
     });
   });
 }

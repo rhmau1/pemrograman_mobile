@@ -58,6 +58,9 @@ class _CameraScreenState extends State<CameraScreen>
   StreamSubscription<ServiceStatus>? _serviceStatusSub;
   bool _isRefreshingLocation = false;
   DateTime? _lastBestFixTime;
+  String? _customStreetOverride;
+  double? _customStreetOriginLat;
+  double? _customStreetOriginLng;
 
   // Map thumbnail state.
   Uint8List? _mapBytes;
@@ -347,6 +350,23 @@ class _CameraScreenState extends State<CameraScreen>
       _lastBestFixTime = DateTime.now();
     }
 
+    // Auto-clear custom street/number override if the user moves > 80m away.
+    if (_customStreetOverride != null &&
+        _customStreetOriginLat != null &&
+        _customStreetOriginLng != null) {
+      final moved = _locationService.distanceMeters(
+        _customStreetOriginLat!,
+        _customStreetOriginLng!,
+        position.latitude,
+        position.longitude,
+      );
+      if (moved > 80) {
+        _customStreetOverride = null;
+        _customStreetOriginLat = null;
+        _customStreetOriginLng = null;
+      }
+    }
+
     setState(() {
       _locationData = _locationData.copyWith(
         latitude: position.latitude,
@@ -384,9 +404,16 @@ class _CameraScreenState extends State<CameraScreen>
     );
     if (!mounted) return;
 
+    var resolved = result.address ?? _locationData.address;
+    if (resolved != null &&
+        !resolved.isOfflineFallback &&
+        _customStreetOverride != null) {
+      resolved = resolved.withStreetDetail(_customStreetOverride!);
+    }
+
     setState(() {
       _locationData = _locationData.copyWith(
-        address: result.address ?? _locationData.address,
+        address: resolved,
         isResolvingAddress: false,
         isOffline: result.isOffline,
       );
@@ -456,6 +483,48 @@ class _CameraScreenState extends State<CameraScreen>
     final nextSettings = _settings.copyWith(customNote: updated);
     setState(() => _settings = nextSettings);
     await _prefsService.save(nextSettings);
+  }
+
+  Future<void> _editStreetDetail() async {
+    final currentAddress = _locationData.address;
+    if (currentAddress == null ||
+        !_locationData.hasCoordinates ||
+        currentAddress.isOfflineFallback) {
+      return;
+    }
+
+    final result = await showEditStreetDetailSheet(
+      context,
+      currentStreetDetail: _customStreetOverride ?? currentAddress.streetDetail,
+      lockedAdminSuffix: currentAddress.administrativeSuffix,
+      isManualOverride: _customStreetOverride != null,
+    );
+    if (result == null || !mounted) return;
+
+    if (result.resetToAuto) {
+      _customStreetOverride = null;
+      _customStreetOriginLat = null;
+      _customStreetOriginLng = null;
+      _geocodingService.clearCache();
+      await _resolveAddress(
+        _locationData.latitude!,
+        _locationData.longitude!,
+        forceRefresh: true,
+      );
+      return;
+    }
+
+    final streetText = result.streetDetail?.trim();
+    if (streetText == null || streetText.isEmpty) return;
+
+    setState(() {
+      _customStreetOverride = streetText;
+      _customStreetOriginLat = _locationData.latitude;
+      _customStreetOriginLng = _locationData.longitude;
+      _locationData = _locationData.copyWith(
+        address: currentAddress.withStreetDetail(streetText),
+      );
+    });
   }
 
   Future<void> _openSettings() async {
@@ -750,6 +819,12 @@ class _CameraScreenState extends State<CameraScreen>
                     isMapLoading: _isMapLoading,
                     isMapOffline: _isMapOffline,
                     onTapNote: _editCustomNote,
+                    onTapAddress:
+                        (_locationData.hasCoordinates &&
+                            _locationData.address != null &&
+                            !_locationData.address!.isOfflineFallback)
+                        ? _editStreetDetail
+                        : null,
                   ),
                 ),
 

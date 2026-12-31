@@ -206,7 +206,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const _SectionCard(
             title: 'Keaslian Bukti Lokasi',
             child: Text(
-              'Koordinat GPS, alamat lengkap, peta satelit, dan waktu diambil otomatis dari perangkat dan layanan peta gratis serta tidak dapat diubah manual untuk menjaga keaslian bukti foto lapangan. Hanya baris Note yang dapat disesuaikan.',
+              'Koordinat GPS, wilayah administratif (kelurahan, kecamatan, kota, provinsi, kode pos, negara), peta satelit, dan waktu dikunci otomatis dari perangkat untuk menjaga keaslian bukti foto. Anda hanya dapat melengkapi detail jalan/gang/nomor rumah serta baris Note.',
               style: TextStyle(
                 color: Colors.white60,
                 fontSize: 12.5,

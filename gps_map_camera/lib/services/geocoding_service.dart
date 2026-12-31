@@ -208,26 +208,72 @@ class GeocodingService {
             RegExp(r'\d+[a-z]?').hasMatch(nameTrimmed.toLowerCase())) &&
         !streetBaseForCheck.contains(nameTrimmed.toLowerCase());
 
-    final fullParts = streetLooksComplete
-        ? _dedupeParts([
-            streetSegments.first,
-            if (nameHasExtraDetail) nameTrimmed,
-            ...streetSegments.skip(1),
-            p.country,
-          ])
-        : _dedupeParts([
-            rawStreet.isNotEmpty ? rawStreet : thoroughfarePart,
-            if (nameHasExtraDetail) nameTrimmed,
-            p.subLocality,
-            p.locality,
-            p.subAdministrativeArea,
-            provinceWithPostal.isEmpty ? null : provinceWithPostal,
-            p.country,
-          ]);
+    final knownAdminKeys = <String>{
+      if (_isNonEmpty(p.subLocality)) _normalizeForDedupe(p.subLocality!),
+      if (_isNonEmpty(p.locality)) _normalizeForDedupe(p.locality!),
+      if (_isNonEmpty(p.subAdministrativeArea))
+        _normalizeForDedupe(p.subAdministrativeArea!),
+      if (_isNonEmpty(p.administrativeArea))
+        _normalizeForDedupe(p.administrativeArea!),
+      if (_isNonEmpty(p.country)) _normalizeForDedupe(p.country!),
+    };
+
+    late final String streetDetail;
+    late final String administrativeSuffix;
+
+    if (streetLooksComplete) {
+      var adminStartIndex = streetSegments.length;
+      for (var i = 0; i < streetSegments.length; i++) {
+        final normSeg = _normalizeForDedupe(streetSegments[i]);
+        final matchesAdmin = knownAdminKeys.any(
+          (k) => normSeg == k || normSeg.startsWith('$k '),
+        );
+        if (matchesAdmin) {
+          adminStartIndex = i;
+          break;
+        }
+      }
+      if (adminStartIndex == streetSegments.length && streetSegments.length >= 2) {
+        adminStartIndex = 1;
+      }
+
+      final rawStreetSegments = streetSegments.take(adminStartIndex).toList();
+      final streetParts = _dedupeParts([
+        ...rawStreetSegments,
+        if (nameHasExtraDetail) nameTrimmed,
+      ]);
+      final adminParts = _dedupeParts([
+        ...streetSegments.skip(adminStartIndex),
+        p.country,
+      ]);
+      streetDetail = streetParts.join(', ');
+      administrativeSuffix = adminParts.join(', ');
+    } else {
+      final streetParts = _dedupeParts([
+        rawStreet.isNotEmpty ? rawStreet : thoroughfarePart,
+        if (nameHasExtraDetail) nameTrimmed,
+      ]);
+      final adminParts = _dedupeParts([
+        p.subLocality,
+        p.locality,
+        p.subAdministrativeArea,
+        provinceWithPostal.isEmpty ? null : provinceWithPostal,
+        p.country,
+      ]);
+      streetDetail = streetParts.join(', ');
+      administrativeSuffix = adminParts.join(', ');
+    }
+
+    final fullParts = _dedupeParts([
+      if (streetDetail.isNotEmpty) streetDetail,
+      if (administrativeSuffix.isNotEmpty) administrativeSuffix,
+    ]);
 
     return GeoAddress(
       header: header.isEmpty ? 'Lokasi Terdeteksi' : header,
       fullAddress: fullParts.join(', '),
+      streetDetail: streetDetail,
+      administrativeSuffix: administrativeSuffix,
       isoCountryCode: p.isoCountryCode,
     );
   }
@@ -282,14 +328,19 @@ class GeocodingService {
       addr['postcode'] as String?,
     ].where((e) => e != null && e.trim().isNotEmpty).join(' ');
 
-    final structuredFull = _dedupeParts([
-      street.isEmpty ? null : street,
+    final adminParts = _dedupeParts([
       addr['village'] as String?,
       addr['neighbourhood'] as String?,
       addr['city_district'] as String? ?? addr['suburb'] as String?,
       addr['city'] as String? ?? addr['county'] as String?,
       provinceWithPostal.isEmpty ? null : provinceWithPostal,
       country,
+    ]).join(', ');
+
+    final streetDetail = street.trim();
+    final structuredFull = _dedupeParts([
+      streetDetail.isEmpty ? null : streetDetail,
+      adminParts.isEmpty ? null : adminParts,
     ]).join(', ');
 
     final full = structuredFull.isNotEmpty
@@ -300,6 +351,8 @@ class GeocodingService {
     return GeoAddress(
       header: header.isEmpty ? 'Lokasi Terdeteksi' : header,
       fullAddress: full,
+      streetDetail: streetDetail,
+      administrativeSuffix: adminParts.isNotEmpty ? adminParts : full,
       isoCountryCode: countryCode,
     );
   }
